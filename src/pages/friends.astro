@@ -35,8 +35,9 @@ const Content = rendered?.Content;
     {markdownStylesheetAssets.map(({ pack, css }) => <style is:inline slot="head" data-swup-optional={pack} set:html={css}></style>)}
     <!-- happycola：友链列表 + 动态获取的 B 站小伙伴；分页条数沿用上游的 friendsConfig.pageSize -->
     <FriendSectionWithPartners friends={getFriendsList()} partners={biliPartners} title={pageTitle} subtitle={pageDescription} pageSize={friendsConfig.pageSize} client:load></FriendSectionWithPartners>
+    {/* happycola：mb-4 给下面的评论区留出间距（评论区组件只带下边距） */}
     {Content && (
-        <Card color="var(--card-bg)" radius="l" class="mt-4 p-6 lg:p-8 relative w-full onload-animation">
+        <Card color="var(--card-bg)" radius="l" class="mt-4 mb-4 p-6 lg:p-8 relative w-full onload-animation">
             <Markdown class="mt-2">
                 <Content />
             </Markdown>
