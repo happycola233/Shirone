@@ -1,0 +1,459 @@
+---
+/**
+ * happycola：友链页「本站信息」+「申请友链」两张卡片（2026-11-28 新增）。
+ * - 卡片上的文字全部来自内容仓 data/friends.ts 的 friendApplyGuide，这里只有「复制」这类通用文案（走 i18n）；
+ * - 纯服务端渲染，不水合；复制按钮用文档级事件委托（同 FeedGuide），Swup 换页过来也能用；
+ * - 两张卡片在主栏够宽时并排，窄了自动上下排。
+ */
+import { getImage } from "astro:assets";
+import Button from "@components/atoms/action/Button.svelte";
+import Avatar from "@components/atoms/display/Avatar.svelte";
+import Card from "@components/atoms/display/Card.svelte";
+import Icon from "@components/atoms/display/Icon.svelte";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { resolveImageAsset } from "@utils/asset-utils";
+import { profileConfig } from "@/config";
+import type { FriendApplyGuide } from "../../data/friends";
+
+interface Props {
+	guide: FriendApplyGuide;
+	class?: string;
+}
+
+const { guide, class: className = "" } = Astro.props;
+const { site, apply } = guide;
+
+// 头像用侧栏同一张图，压成 128px webp（卡片上显示 56px）；给别人复制的地址仍是 data 里的原图
+const avatarAsset = await resolveImageAsset(profileConfig.avatar ?? "");
+const avatarSrc =
+	typeof avatarAsset === "string"
+		? avatarAsset
+		: (
+				await getImage({
+					src: avatarAsset,
+					width: Math.min(128, avatarAsset.width),
+					format: "webp",
+					quality: 72,
+				})
+			).src;
+
+const copyLabel = i18n(I18nKey.copySelection);
+---
+
+<section class={`friend-apply ${className}`}>
+	<Card color="var(--card-bg)" radius="l" class="friend-apply__card onload-animation">
+		<header class="friend-apply__head">
+			<span class="friend-apply__head-icon" aria-hidden="true">
+				<Icon icon="material-symbols:badge-outline-rounded" />
+			</span>
+			<div class="friend-apply__head-text">
+				<h2 class="friend-apply__title">{site.heading}</h2>
+				<p class="friend-apply__intro">{site.intro}</p>
+			</div>
+		</header>
+
+		<div class="friend-apply__identity">
+			<Avatar src={avatarSrc} alt="" size={56} shape="rounded" />
+			<div class="friend-apply__identity-text">
+				<div class="friend-apply__site-name">{site.name}</div>
+				<div class="friend-apply__site-desc">{site.desc}</div>
+			</div>
+		</div>
+
+		<ul class="friend-apply__fields">
+			{site.fields.map((field) => (
+				<li class="friend-apply__field">
+					<div class="friend-apply__field-text">
+						<span class="friend-apply__field-label">{field.label}</span>
+						<span class="friend-apply__field-value">{field.value}</span>
+					</div>
+					<button
+						type="button"
+						class="friend-apply__copy m3-state-layer"
+						data-friend-apply-copy={field.value}
+						aria-label={`${copyLabel} ${field.label}`}
+						title={copyLabel}
+					>
+						<span class="friend-apply__copy-idle"><Icon icon="material-symbols:content-copy-outline-rounded" /></span>
+						<span class="friend-apply__copy-done"><Icon icon="material-symbols:check-rounded" /></span>
+					</button>
+				</li>
+			))}
+		</ul>
+
+		{site.formats.length > 0 && (
+			<div class="friend-apply__formats">
+				<span class="friend-apply__formats-label">{site.formatsLabel}</span>
+				{site.formats.map((format) => (
+					<button
+						type="button"
+						class="friend-apply__chip m3-state-layer"
+						data-friend-apply-copy={format.text}
+						aria-label={`${copyLabel} ${format.label}`}
+						title={format.text}
+					>
+						<span class="friend-apply__copy-idle"><Icon icon="material-symbols:content-copy-outline-rounded" /></span>
+						<span class="friend-apply__copy-done"><Icon icon="material-symbols:check-rounded" /></span>
+						{format.label}
+					</button>
+				))}
+			</div>
+		)}
+	</Card>
+
+	<Card color="var(--card-bg)" radius="l" class="friend-apply__card onload-animation">
+		<header class="friend-apply__head">
+			<span class="friend-apply__head-icon" aria-hidden="true">
+				<Icon icon="material-symbols:handshake-outline-rounded" />
+			</span>
+			<div class="friend-apply__head-text">
+				<h2 class="friend-apply__title">{apply.heading}</h2>
+				<p class="friend-apply__intro">{apply.intro}</p>
+			</div>
+		</header>
+
+		<ol class="friend-apply__steps">
+			{apply.steps.map((step, index) => (
+				<li class="friend-apply__step">
+					<span class="friend-apply__step-num" aria-hidden="true">{index + 1}</span>
+					<div class="friend-apply__step-body">
+						<h3 class="friend-apply__step-title">{step.title}</h3>
+						<p class="friend-apply__step-text">{step.text}</p>
+
+						{step.template && (
+							<div class="friend-apply__template">
+								<pre class="friend-apply__template-text">{step.template}</pre>
+								<button
+									type="button"
+									class="friend-apply__copy friend-apply__template-copy m3-state-layer"
+									data-friend-apply-copy={step.template}
+									aria-label={`${copyLabel} ${step.title}`}
+									title={copyLabel}
+								>
+									<span class="friend-apply__copy-idle"><Icon icon="material-symbols:content-copy-outline-rounded" /></span>
+									<span class="friend-apply__copy-done"><Icon icon="material-symbols:check-rounded" /></span>
+								</button>
+							</div>
+						)}
+
+						{step.links && step.links.length > 0 && (
+							<div class="friend-apply__links">
+								{step.links.map((link, linkIndex) => (
+									<span class="friend-apply__link">
+										<Button
+											href={link.href}
+											variant={linkIndex === 0 ? "filled" : "tonal"}
+											size="small"
+											radius="full"
+											icon={link.icon}
+											label={link.label}
+										/>
+										{link.copy && (
+											<button
+												type="button"
+												class="friend-apply__copy m3-state-layer"
+												data-friend-apply-copy={link.copy}
+												aria-label={`${copyLabel} ${link.label}`}
+												title={copyLabel}
+											>
+												<span class="friend-apply__copy-idle"><Icon icon="material-symbols:content-copy-outline-rounded" /></span>
+												<span class="friend-apply__copy-done"><Icon icon="material-symbols:check-rounded" /></span>
+											</button>
+										)}
+									</span>
+								))}
+							</div>
+						)}
+					</div>
+				</li>
+			))}
+		</ol>
+	</Card>
+</section>
+
+<script>
+	import I18nKey from "@i18n/i18nKey";
+	import { i18n } from "@i18n/translation";
+	import { showSnackbar } from "@utils/snackbar";
+
+	const COPIED_MS = 1600;
+	const timers = new WeakMap<HTMLElement, number>();
+
+	document.addEventListener("click", async (event) => {
+		const target = event.target as Element | null;
+		const button = target?.closest<HTMLElement>("[data-friend-apply-copy]");
+		if (!button) return;
+		const text = button.dataset.friendApplyCopy ?? "";
+
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			showSnackbar(i18n(I18nKey.copyFailed));
+			return;
+		}
+
+		showSnackbar(i18n(I18nKey.copySuccess), {
+			icon: "material-symbols:content-copy-outline-rounded",
+		});
+		button.classList.add("is-copied");
+		window.clearTimeout(timers.get(button));
+		timers.set(
+			button,
+			window.setTimeout(() => button.classList.remove("is-copied"), COPIED_MS),
+		);
+	});
+</script>
+
+<style lang="stylus">
+surface-tint(amount)
+	unquote("color-mix(in oklab, var(--on-surface) " + amount + ", var(--card-bg))")
+
+.friend-apply
+	display: grid
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr))
+	gap: var(--m3e-space-4)
+	margin-top: var(--m3e-space-4)
+
+.friend-apply :global(.friend-apply__card)
+	display: flex
+	flex-direction: column
+	gap: var(--m3e-space-5)
+	padding: var(--m3e-space-6)
+	@media (max-width: 640px)
+		padding: var(--m3e-space-5)
+
+.friend-apply__head
+	display: flex
+	align-items: flex-start
+	gap: var(--m3e-space-3)
+
+.friend-apply__head-icon
+	display: inline-flex
+	align-items: center
+	justify-content: center
+	flex-shrink: 0
+	width: 2.5rem
+	height: 2.5rem
+	border-radius: var(--shape-corner-m)
+	background: var(--primary-container)
+	color: var(--on-primary-container)
+	:global(svg)
+		width: 1.375rem
+		height: 1.375rem
+
+.friend-apply__head-text
+	min-width: 0
+
+.friend-apply__title
+	margin: 0
+	color: var(--on-surface)
+	font: var(--m3e-type-title-medium)
+	font-weight: 700
+
+.friend-apply__intro
+	margin: 0.125rem 0 0
+	color: var(--on-surface-variant)
+	font: var(--m3e-type-body-small)
+	line-height: 1.6
+
+.friend-apply__identity
+	display: flex
+	align-items: center
+	gap: var(--m3e-space-3)
+
+.friend-apply__identity-text
+	min-width: 0
+
+.friend-apply__site-name
+	color: var(--on-surface)
+	font: var(--m3e-type-title-small)
+	font-weight: 700
+
+.friend-apply__site-desc
+	margin-top: 0.125rem
+	color: var(--on-surface-variant)
+	font: var(--m3e-type-body-small)
+
+.friend-apply__fields
+	display: flex
+	flex-direction: column
+	gap: var(--m3e-space-2)
+	margin: 0
+	padding: 0
+	list-style: none
+
+.friend-apply__field
+	display: flex
+	align-items: center
+	gap: var(--m3e-space-2)
+	padding: var(--m3e-space-2) var(--m3e-space-2) var(--m3e-space-2) var(--m3e-space-4)
+	border-radius: var(--shape-corner-m)
+	background: surface-tint(4%)
+
+.friend-apply__field-text
+	display: flex
+	flex: 1
+	flex-direction: column
+	min-width: 0
+
+.friend-apply__field-label
+	color: var(--on-surface-variant)
+	font: var(--m3e-type-label-small)
+
+.friend-apply__field-value
+	color: var(--on-surface)
+	font: var(--m3e-type-body-medium)
+	overflow-wrap: anywhere
+
+// 复制按钮：平时是复制图标，复制成功后短暂换成对勾
+.friend-apply__copy
+	display: inline-flex
+	align-items: center
+	justify-content: center
+	flex-shrink: 0
+	width: 2.25rem
+	height: 2.25rem
+	padding: 0
+	border: none
+	border-radius: var(--shape-corner-full)
+	background: transparent
+	color: var(--on-surface-variant)
+	cursor: pointer
+	:global(svg)
+		width: 1.25rem
+		height: 1.25rem
+
+.friend-apply__copy-idle,
+.friend-apply__copy-done
+	display: inline-flex
+
+.friend-apply__copy-done
+	display: none
+
+.is-copied > .friend-apply__copy-idle
+	display: none
+
+.is-copied > .friend-apply__copy-done
+	display: inline-flex
+
+.friend-apply__copy.is-copied,
+.friend-apply__chip.is-copied
+	color: var(--primary)
+
+.friend-apply__formats
+	display: flex
+	flex-wrap: wrap
+	align-items: center
+	gap: var(--m3e-space-2)
+	margin-top: auto
+
+.friend-apply__formats-label
+	margin-right: var(--m3e-space-1)
+	color: var(--on-surface-variant)
+	font: var(--m3e-type-label-medium)
+
+.friend-apply__chip
+	display: inline-flex
+	align-items: center
+	gap: 0.375rem
+	height: 2rem
+	padding: 0 0.875rem 0 0.625rem
+	border: 1px solid var(--outline-variant)
+	border-radius: var(--shape-corner-full)
+	background: transparent
+	color: var(--on-surface)
+	font: var(--m3e-type-label-large)
+	cursor: pointer
+	:global(svg)
+		width: 1.125rem
+		height: 1.125rem
+
+.friend-apply__steps
+	display: flex
+	flex-direction: column
+	margin: 0
+	padding: 0
+	list-style: none
+
+.friend-apply__step
+	position: relative
+	display: flex
+	gap: var(--m3e-space-4)
+	padding-bottom: var(--m3e-space-6)
+	&:last-child
+		padding-bottom: 0
+
+// 步骤之间的竖线：从当前序号下方连到下一个序号
+.friend-apply__step:not(:last-child)::before
+	content: ""
+	position: absolute
+	top: 2.5rem
+	bottom: 0.5rem
+	left: calc(1rem - 1px)
+	width: 2px
+	border-radius: 1px
+	background: var(--outline-variant)
+
+.friend-apply__step-num
+	display: inline-flex
+	align-items: center
+	justify-content: center
+	flex-shrink: 0
+	width: 2rem
+	height: 2rem
+	border-radius: var(--shape-corner-full)
+	background: var(--primary)
+	color: var(--on-primary)
+	font: var(--m3e-type-label-large)
+	font-weight: 700
+
+.friend-apply__step-body
+	flex: 1
+	min-width: 0
+	padding-top: 0.25rem
+
+.friend-apply__step-title
+	margin: 0
+	color: var(--on-surface)
+	font: var(--m3e-type-title-small)
+	font-weight: 700
+
+.friend-apply__step-text
+	margin: 0.25rem 0 0
+	color: var(--on-surface-variant)
+	font: var(--m3e-type-body-small)
+	line-height: 1.7
+
+.friend-apply__template
+	position: relative
+	margin-top: var(--m3e-space-3)
+	border-radius: var(--shape-corner-m)
+	background: surface-tint(4%)
+
+.friend-apply__template-text
+	margin: 0
+	padding: var(--m3e-space-3) 3rem var(--m3e-space-3) var(--m3e-space-4)
+	color: var(--on-surface)
+	font: var(--m3e-type-body-medium)
+	line-height: 1.8
+	white-space: pre-wrap
+
+.friend-apply__template-copy
+	position: absolute
+	top: var(--m3e-space-1)
+	right: var(--m3e-space-1)
+
+.friend-apply__links
+	display: flex
+	flex-wrap: wrap
+	align-items: center
+	gap: var(--m3e-space-2)
+	margin-top: var(--m3e-space-3)
+
+.friend-apply__link
+	display: inline-flex
+	align-items: center
+	gap: var(--m3e-space-1)
+	min-width: 0
+</style>

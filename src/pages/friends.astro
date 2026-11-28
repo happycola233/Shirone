@@ -3,6 +3,7 @@ import { getEntry, render } from "astro:content";
 import Card from "@components/atoms/display/Card.svelte";
 import Markdown from "@components/content/Markdown.astro";
 import CommentSection from "@components/organisms/comment/CommentSection.astro";
+import FriendApplyGuide from "@components/organisms/FriendApplyGuide.astro";
 import FriendSectionWithPartners from "@components/organisms/FriendSectionWithPartners.svelte";
 import I18nKey from "@i18n/i18nKey";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
@@ -10,7 +11,7 @@ import { resolveI18nText } from "@utils/i18n-utils";
 import { getMarkdownStylesheetAssets } from "@utils/markdown-assets";
 import { url } from "@utils/url-utils";
 import { friendsConfig, siteConfig } from "@/config";
-import { biliPartners, getFriendsList } from "../data/friends";
+import { biliPartners, friendApplyGuide, getFriendsList } from "../data/friends";
 
 if (!friendsConfig.enable) {
 	return Astro.redirect("/404/");
@@ -35,6 +36,8 @@ const Content = rendered?.Content;
     {markdownStylesheetAssets.map(({ pack, css }) => <style is:inline slot="head" data-swup-optional={pack} set:html={css}></style>)}
     <!-- happycola：友链列表 + 动态获取的 B 站小伙伴；分页条数沿用上游的 friendsConfig.pageSize -->
     <FriendSectionWithPartners friends={getFriendsList()} partners={biliPartners} title={pageTitle} subtitle={pageDescription} pageSize={friendsConfig.pageSize} client:load></FriendSectionWithPartners>
+    <!-- happycola：「本站信息」+「申请友链」两张卡片，文字在内容仓 data/friends.ts -->
+    <FriendApplyGuide guide={friendApplyGuide} />
     {/* happycola：mb-4 给下面的评论区留出间距（评论区组件只带下边距） */}
     {Content && (
         <Card color="var(--card-bg)" radius="l" class="mt-4 mb-4 p-6 lg:p-8 relative w-full onload-animation">
