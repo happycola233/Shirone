@@ -10,11 +10,26 @@ export function BilibiliComponent(properties, children) {
 
 	const embed = getBilibiliEmbedData(properties);
 	if (!embed) return null;
-	const { bvid, title, part, preload } = embed;
+	const { bvid, title, part, preload, poster } = embed;
 
 	const videoUrl = new URL(`https://www.bilibili.com/video/${bvid}/`);
 	videoUrl.searchParams.set("p", String(part));
-	const stageChildren = [
+	const stageChildren = [];
+	// happycola：有封面时先显示封面，播放器加载出来后盖在它上面。
+	// B 站图床拒绝站外 Referer，所以不发 Referer。
+	if (poster) {
+		stageChildren.push(
+			h("img", {
+				class: "m3-bilibili__poster",
+				src: poster,
+				alt: "",
+				loading: "lazy",
+				decoding: "async",
+				referrerPolicy: "no-referrer",
+			}),
+		);
+	}
+	stageChildren.push(
 		h(
 			"button",
 			{
@@ -25,7 +40,7 @@ export function BilibiliComponent(properties, children) {
 			},
 			[h("span", { class: "m3-bilibili__play-icon", "aria-hidden": "true" })],
 		),
-	];
+	);
 
 	return h(
 		"figure",

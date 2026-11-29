@@ -5,6 +5,8 @@ export type BilibiliEmbedData = {
 	title: string;
 	part: number;
 	preload: "none" | "auto";
+	/** happycola：封面地址，空字符串表示没有封面。 */
+	poster: string;
 };
 
 export function getBilibiliEmbedData(
@@ -14,4 +16,5 @@ export function getBilibiliEmbedData(
 export function getBilibiliPlayerUrl(
 	bvid: string,
 	part: string | number,
+	options?: { autoplay?: boolean },
 ): string | null;

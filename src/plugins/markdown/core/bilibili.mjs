@@ -17,26 +17,42 @@ function getPart(value) {
 	return Number.isSafeInteger(parsedPart) ? parsedPart : null;
 }
 
+// happycola：恢复上游 93b2a7c 删掉的封面（poster）。B 站外链播放器加载后是黑底、不显示封面，
+// 没有封面时整块只有灰底和播放键。只接受站内绝对路径或 https 地址；空值表示不要封面。
+function getSafePoster(value) {
+	const poster = getText(value);
+	if (!poster) return "";
+	if (poster.startsWith("/") && !poster.startsWith("//")) return poster;
+
+	try {
+		return new URL(poster).protocol === "https:" ? poster : null;
+	} catch {
+		return null;
+	}
+}
+
 /** Normalizes the only author-controlled fields accepted by the facade. */
 export function getBilibiliEmbedData(attributes = {}) {
 	const bvid = getText(attributes.bvid);
 	const title = getText(attributes.title);
 	const part = getPart(attributes.p);
 	const preload = getVideoPreload(attributes.preload);
+	const poster = getSafePoster(attributes.poster);
 	if (
 		!BILIBILI_BVID_PATTERN.test(bvid) ||
 		!title ||
 		part === null ||
-		preload === null
+		preload === null ||
+		poster === null
 	) {
 		return null;
 	}
 
-	return { bvid, title, part, preload };
+	return { bvid, title, part, preload, poster };
 }
 
 /** Produces the sole provider URL permitted after an explicit user action. */
-export function getBilibiliPlayerUrl(bvid, part) {
+export function getBilibiliPlayerUrl(bvid, part, options = {}) {
 	if (!BILIBILI_BVID_PATTERN.test(bvid)) return null;
 	if (!POSITIVE_INTEGER_PATTERN.test(String(part))) return null;
 
@@ -48,5 +64,8 @@ export function getBilibiliPlayerUrl(bvid, part) {
 	url.searchParams.set("p", String(parsedPart));
 	url.searchParams.set("high_quality", "1");
 	url.searchParams.set("danmaku", "0");
+	// happycola：读者点了播放键才加载时直接开始播放，不用在黑底播放器上再点一次；
+	// 接近视口时的预加载（preload="auto"）不自动播放。
+	if (options.autoplay === true) url.searchParams.set("autoplay", "1");
 	return url.toString();
 }

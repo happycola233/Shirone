@@ -439,6 +439,12 @@
 					"required": false,
 					"values": "none or auto; auto prepares the player near the viewport",
 					"default": "none"
+				},
+				{
+					"name": "poster",
+					"required": false,
+					"values": "site-root path or explicit HTTPS image URL shown before the player loads (happycola)",
+					"default": null
 				}
 			],
 			"implementation": [

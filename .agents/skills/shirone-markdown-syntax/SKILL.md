@@ -63,6 +63,8 @@ Reference implementation and copyable example: `src/plugins/markdown/manifest.js
 
 使用 `::bilibili{bvid="BV..." title="..." p=1 preload="auto"}` 嵌入视频。`bvid` 和非空 `title` 必填，`p` 为可选正整数，`preload` 可选值为 `none` 或 `auto`。`auto` 会在视频接近视口时准备播放器，避免首屏一次性加载所有第三方资源；省略时保持点击后加载。首屏输出标题、播放按钮和 Bilibili 回退链接。非法输入保留为普通 Markdown。
 
+（happycola）可选 `poster` 为封面图，只接受站内绝对路径或 `https` 地址，加载时不发 Referer，所以可以直接填 B 站图床的封面地址；地址不合法时整个指令保留为普通 Markdown。点击播放键加载的播放器会自动开始播放（`autoplay=1`），`preload="auto"` 预加载的不会；有封面时建议不用 `preload="auto"`，否则播放器提前盖住封面。
+
 ## AcFun 视频
 
 使用 `::acfun{acid="ac..." title="..." preload="auto"}` 嵌入视频。`acid` 必须是 `ac` 加正整数，`title` 必填；`preload` 可选值为 `none` 或 `auto`。`auto` 会在视频接近视口时准备播放器，省略时保持点击后加载。首屏输出标题、播放按钮和 AcFun 回退链接。非法输入保留为普通 Markdown。

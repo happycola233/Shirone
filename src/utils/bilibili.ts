@@ -1,7 +1,11 @@
 import { getBilibiliPlayerUrl } from "../plugins/markdown/core/bilibili.mjs";
 import { bindVideoFacadePreload } from "./video-facade";
 
-export function activateBilibiliFacade(facade: HTMLElement): void {
+// happycola：加了 options.autoplay。只有读者点播放键时传 true，预加载不传。
+export function activateBilibiliFacade(
+	facade: HTMLElement,
+	options: { autoplay?: boolean } = {},
+): void {
 	if (facade.dataset.bilibiliState === "active") return;
 
 	const stage = facade.querySelector<HTMLElement>(".m3-bilibili__stage");
@@ -11,6 +15,7 @@ export function activateBilibiliFacade(facade: HTMLElement): void {
 	const playerUrl = getBilibiliPlayerUrl(
 		facade.dataset.bilibiliBvid ?? "",
 		facade.dataset.bilibiliPart ?? "",
+		{ autoplay: options.autoplay === true },
 	);
 	if (!stage || !button || !playerUrl) return;
 
@@ -20,7 +25,7 @@ export function activateBilibiliFacade(facade: HTMLElement): void {
 	player.title = facade.dataset.bilibiliTitle ?? "Bilibili";
 	player.loading = "lazy";
 	player.referrerPolicy = "strict-origin-when-cross-origin";
-	player.allow = "fullscreen; picture-in-picture";
+	player.allow = "autoplay; fullscreen; picture-in-picture";
 	player.allowFullscreen = true;
 	player.addEventListener(
 		"error",
@@ -54,7 +59,9 @@ export function initBilibiliEmbeds(root: ParentNode = document): void {
 		if (!button) continue;
 
 		facade.dataset.bilibiliBound = "true";
-		button.addEventListener("click", () => activateBilibiliFacade(facade));
+		button.addEventListener("click", () =>
+			activateBilibiliFacade(facade, { autoplay: true }),
+		);
 	}
 	bindVideoFacadePreload(root, "[data-bilibili]", activateBilibiliFacade);
 }
