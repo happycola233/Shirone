@@ -794,6 +794,14 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 	const videoLayers = stage
 		? [...stage.querySelectorAll<HTMLVideoElement>(".banner-stage__video")]
 		: [];
+	// happycola：只在 Windows 上让视频改走普通合成（见样式 .banner-stage__video--composited）。
+	// 手机和 Mac 的叠加层自己会做色彩管理，加滤镜只会多耗电（iPhone 上给视频加滤镜还容易出毛病）
+	const onWindows =
+		(navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform === "Windows" ||
+		/Windows/.test(navigator.userAgent);
+	if (onWindows) {
+		for (const layer of videoLayers) layer.classList.add("banner-stage__video--composited");
+	}
 	let videoFront = 0;
 	let videoGeneration = 0;
 	// 正在显示或正在切换过去的那段（尺寸:时段）；空字符串表示没有视频
@@ -1979,6 +1987,12 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 
 		.banner-stage__video--shown
 			opacity: 1
+
+		// happycola：Windows 上不让视频走显卡的「硬件叠加层」：叠加层把画面直接送给屏幕、不做色彩管理，
+		// 广色域屏上视频比按屏幕色彩配置换算过的静态图蓝得更亮、更艳（内容仓 MIGRATION.md T51）。
+		// 加一个几乎不改颜色的滤镜（亮度只差千分之一），浏览器就改成和图片一样合成、一样做色彩管理
+		.banner-stage__video--composited
+			filter: brightness(1.001)
 
 		// happycola：右下角署名，放在底部波浪上面（波浪顶上还有一层半透明的浪花，再往上让一点）
 		.banner-stage__credit
