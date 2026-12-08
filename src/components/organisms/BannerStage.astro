@@ -2000,6 +2000,11 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 				opacity: 1
 				text-decoration: underline
 
+		// happycola：手机上波浪矮，浪尖离波浪区顶边还有一截，上面那样让太多会显得飘在人物身上，改成贴着浪尖
+		@media (max-width: 767.98px)
+			.banner-stage__credit
+				bottom: calc(clamp(var(--m3e-space-10), 8vh, calc(var(--m3e-space-10) + var(--m3e-space-8))) - var(--m3e-space-4))
+
 		.banner-stage__scrim
 			z-index: 1
 			background: unquote("rgb(0 0 0 / calc(var(--banner-dim-opacity) * 0.55))")
