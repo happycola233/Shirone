@@ -542,37 +542,56 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 		return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
 	}
 
-	function timeOfDayKey(group: BannerViewport, index: number): string {
-		return `${group}:${index}`;
+	// maxWidth：要放视频时是视频那一档的宽度（静态图不比视频清楚），否则为 null（只按屏幕挑）
+	function timeOfDayKey(
+		group: BannerViewport,
+		index: number,
+		maxWidth: number | null = null,
+	): string {
+		return maxWidth ? `${group}:${index}@${maxWidth}` : `${group}:${index}`;
 	}
 
 	// 横幅最大就是一整屏：按屏幕（不是窗口）尺寸和缩放比例选够用的最小一档，之后改窗口大小不再换图
-	function pickTimeOfDayUrl(group: BannerViewport, index: number): string {
+	function pickTimeOfDayUrl(
+		group: BannerViewport,
+		index: number,
+		maxWidth: number | null,
+	): string {
 		const candidates = timeOfDayCandidates[group][index] ?? [];
 		const fallback = runtime.images[group].light[index] ?? "";
 		if (!candidates.length) return fallback;
 		const width = Math.max(window.screen.width, window.innerWidth);
 		const height = Math.max(window.screen.height, window.innerHeight);
-		const needed =
+		const screenNeeded =
 			Math.max(width, height * timeOfDayAspect[group]) * (window.devicePixelRatio || 1);
+		const needed = maxWidth ? Math.min(screenNeeded, maxWidth) : screenNeeded;
 		const picked =
 			candidates.find((candidate) => candidate.width >= needed * 0.95) ??
 			candidates[candidates.length - 1];
 		return picked.url;
 	}
 
+	// happycola：要放视频时，静态图和视频用同一档分辨率（取屏幕要的和视频那档里小的）。
+	// 不然没有硬件解码的大屏电脑上，先显示 4K 静态图，1 秒后接上 1080p 视频，画面突然变糊（内容仓 MIGRATION.md T49）
+	async function timeOfDayMaxWidth(group: BannerViewport): Promise<number | null> {
+		if (!videoAllowed()) return null;
+		const variant = await pickVideoVariant(group);
+		return variant && videoAllowed() ? variant.width : null;
+	}
+
 	async function setTimeOfDayLayer(
 		layer: HTMLImageElement,
 		group: BannerViewport,
 		index: number,
+		maxWidth: number | null,
 	): Promise<void> {
-		const key = timeOfDayKey(group, index);
+		const key = timeOfDayKey(group, index, maxWidth);
 		if (layer.dataset.timeOfDayKey !== key) {
 			layer.dataset.timeOfDayKey = key;
 			layer.style.objectPosition = stage?.dataset.position || "center";
 			layer.removeAttribute("srcset");
 			layer.removeAttribute("sizes");
-			layer.src = pickTimeOfDayUrl(group, index);
+			layer.src = pickTimeOfDayUrl(group, index, maxWidth);
 		}
 		if (!(layer.complete && layer.naturalWidth > 0)) {
 			await new Promise<void>((resolve) => {
@@ -613,7 +632,8 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 		);
 		return {
 			blend,
-			key: `${group}:${blend.from}:${blend.to}:${blend.mix.toFixed(2)}`,
+			// 末尾记上放不放视频：视频放不了了（太卡、不让自动播放、打开减少动态效果），静态图要换回清晰的一档
+			key: `${group}:${blend.from}:${blend.to}:${blend.mix.toFixed(2)}:${videoAllowed() ? "video" : "image"}`,
 		};
 	}
 
@@ -634,20 +654,31 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 		const generation = timeOfDayGeneration;
 		const stale = () => generation !== timeOfDayGeneration;
 		const { blend } = target;
-		const baseKey = timeOfDayKey(group, blend.from);
 		overlay.classList.add("banner-stage__image--fading");
+		const maxWidth = await timeOfDayMaxWidth(group);
+		if (stale()) return;
+		// happycola：同一张图只差分辨率时只往清晰换（视频放不了以后），不往糊换：已经显示着的清晰图换成糊的，
+		// 和视频接上时变糊是一回事（比如关掉「减少动态效果」后视频要淡入，就让视频自己淡入）
+		const currentBaseKey = base.dataset.timeOfDayKey ?? "";
+		const sameImage =
+			currentBaseKey.split("@")[0] === timeOfDayKey(group, blend.from);
+		const baseWidth = sameImage && maxWidth !== null ? null : maxWidth;
+		const baseKey =
+			sameImage && maxWidth !== null
+				? currentBaseKey
+				: timeOfDayKey(group, blend.from, baseWidth);
 
 		if (!base.classList.contains("banner-stage__image--active")) {
 			// 第一次显示：底图解码好后淡入
-			await setTimeOfDayLayer(base, group, blend.from);
+			await setTimeOfDayLayer(base, group, blend.from, maxWidth);
 			if (stale()) return;
 			base.classList.add("banner-stage__image--fading", "banner-stage__image--active");
-		} else if (base.dataset.timeOfDayKey !== baseKey) {
-			// 底图要换（到点了、访客改了系统时间、电脑睡眠后醒来、在电脑和手机尺寸之间切换）：
-			// 新图先放到上层盖住（时段切换淡入，尺寸切换直接盖），再悄悄换掉底层
-			if (instant) {
+		} else if (currentBaseKey !== baseKey) {
+			// 底图要换（到点了、访客改了系统时间、电脑睡眠后醒来、在电脑和手机尺寸之间切换、同一张图换清晰的一档）：
+			// 新图先放到上层盖住（时段切换淡入，尺寸切换和换清晰度直接盖），再悄悄换掉底层
+			if (instant || sameImage) {
 				hideOverlayInstantly(overlay);
-				await setTimeOfDayLayer(overlay, group, blend.from);
+				await setTimeOfDayLayer(overlay, group, blend.from, baseWidth);
 				if (stale()) return;
 				showOverlayInstantly(overlay);
 			} else {
@@ -656,26 +687,26 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 					await waitForLayerOpacity(overlay, 0);
 					if (stale()) return;
 				}
-				await setTimeOfDayLayer(overlay, group, blend.from);
+				await setTimeOfDayLayer(overlay, group, blend.from, baseWidth);
 				if (stale()) return;
 				overlay.style.opacity = "1";
 				await waitForLayerOpacity(overlay, 1);
 				if (stale()) return;
 			}
-			await setTimeOfDayLayer(base, group, blend.from);
+			await setTimeOfDayLayer(base, group, blend.from, baseWidth);
 			if (stale()) return;
 			hideOverlayInstantly(overlay);
 		}
 
 		// 底图到位后，按渐变比例调上层（blendMinutes 为 0 时上层一直是 0）
 		if (blend.mix > 0) {
-			const overlayKey = timeOfDayKey(group, blend.to);
+			const overlayKey = timeOfDayKey(group, blend.to, maxWidth);
 			if (overlay.dataset.timeOfDayKey !== overlayKey) {
 				overlay.style.opacity = "0";
 				await waitForLayerOpacity(overlay, 0);
 				if (stale()) return;
 			}
-			await setTimeOfDayLayer(overlay, group, blend.to);
+			await setTimeOfDayLayer(overlay, group, blend.to, maxWidth);
 			if (stale()) return;
 			overlay.style.opacity = String(blend.mix);
 		} else {
@@ -1052,6 +1083,9 @@ const aspectOf = (image?: ResponsiveBannerImage) =>
 		const generation = videoGeneration;
 		videoTargetKey = "";
 		videoSwitching = false;
+		// happycola：静态图原来和视频一样清晰（见 timeOfDayMaxWidth），趁视频还盖着先换回按屏幕挑的清晰版，再淡出
+		if (runtime.activeGroup) await applyTimeOfDay(runtime.activeGroup);
+		if (generation !== videoGeneration) return;
 		const front = videoLayers[videoFront];
 		if (front?.classList.contains(VIDEO_SHOWN)) {
 			setVideoShown(front, false, true);
