@@ -38,28 +38,48 @@ const items = resolveProjectsData(projectsConfig);
 	     叠成一摞。这里照文章列表（PostPage.astro）的做法，HTML 一出来就先按同样的规则排一遍；
 	     激活后 ProjectSection 的 setupMasonry 会接手重排。算法和常量与 utils/masonry.ts 一致
 	     （行高 8px、行距 16px）。站内换页时 swup 的脚本插件会重新执行这段。
-	     data-ssr-shown 告诉卡片：首屏已经显示，激活时不用再播入场动画（见 ProjectCard.svelte）。 -->
+	     data-ssr-shown 告诉卡片：首屏已经显示，激活时不用再播入场动画（见 ProjectCard.svelte）。
+	     站内换页时这段脚本比本页的样式表（projects.css）先到：网格还没变成 grid，原来会当成窄屏直接
+	     退出，样式一到卡片就叠成一摞，直到组件激活（T54）。现在样式没到就等着，网格一变成 grid
+	     （ResizeObserver 在浏览器画出来之前回调，样式表 load 事件兜底）马上排。和 devices.astro 同一段。 -->
 	<script is:inline>
 	(function () {
 		var grid = document.querySelector(".projects-section__grid");
 		if (!grid) return;
 		grid.setAttribute("data-ssr-shown", "");
-		var style = getComputedStyle(grid);
-		/* 窄屏是普通单列（行高 auto），本来就不会叠，不用排 */
-		if (style.gridAutoRows === "auto" || style.gridAutoRows === "normal") return;
-		var cols = style.gridTemplateColumns.split(" ").filter(Boolean).length;
-		if (!cols) return;
-		var heights = new Array(cols).fill(0);
-		var cards = grid.children;
-		for (var i = 0; i < cards.length; i++) {
-			var card = cards[i];
-			var shortest = 0;
-			for (var c = 1; c < cols; c++) if (heights[c] < heights[shortest]) shortest = c;
-			var h = card.offsetHeight + 16;
-			card.style.gridColumnStart = String(shortest + 1);
-			card.style.gridRowEnd = "span " + Math.ceil(h / 8);
-			heights[shortest] += h;
+		var done = false;
+		function pack() {
+			var style = getComputedStyle(grid);
+			if (style.display !== "grid") return false; /* 本页样式还没到 */
+			done = true;
+			/* 窄屏是普通单列（行高 auto），本来就不会叠，不用排 */
+			if (style.gridAutoRows === "auto" || style.gridAutoRows === "normal") return true;
+			var cols = style.gridTemplateColumns.split(" ").filter(Boolean).length;
+			if (!cols) return true;
+			var heights = new Array(cols).fill(0);
+			var cards = grid.children;
+			for (var i = 0; i < cards.length; i++) {
+				var card = cards[i];
+				var shortest = 0;
+				for (var c = 1; c < cols; c++) if (heights[c] < heights[shortest]) shortest = c;
+				var h = card.offsetHeight + 16;
+				card.style.gridColumnStart = String(shortest + 1);
+				card.style.gridRowEnd = "span " + Math.ceil(h / 8);
+				heights[shortest] += h;
+			}
+			return true;
 		}
+		if (pack()) return;
+		var links = document.querySelectorAll('link[rel="stylesheet"]');
+		var ro = new ResizeObserver(check);
+		function check() {
+			if (done || !pack()) return;
+			ro.disconnect();
+			for (var i = 0; i < links.length; i++) links[i].removeEventListener("load", check);
+		}
+		ro.observe(grid);
+		for (var i = 0; i < links.length; i++) links[i].addEventListener("load", check);
+		setTimeout(function () { ro.disconnect(); }, 10000);
 	})();
 	</script>
 </MainGridLayout>
