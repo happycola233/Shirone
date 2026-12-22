@@ -33,12 +33,18 @@ const items = resolveDevicesData(devicesConfig);
 		client:visible
 	/>
 
-	<!-- happycola：首屏防叠，和 projects.astro 同一段脚本（只换了网格类名）。设备网格在电脑宽度下是
-	     瀑布流（行高 8px，每张卡片占几行要靠 JS 算），原版要等组件激活才排，之前所有卡片都挤在同一个
-	     位置叠成一摞。这里 HTML 一出来就先按 utils/masonry.ts 的规则（行高 8px、行距 16px）排一遍，
-	     激活后 DeviceSection 的 setupMasonry 接手重排；站内换页时 swup 的脚本插件会重新执行这段。
-	     data-ssr-shown 告诉卡片：首屏已经显示，激活时不用再播入场动画（见 DeviceCard.svelte）。
-	     站内换页时本页样式表比这段脚本晚到，样式没到就等着，网格一变成 grid 马上排（T54，说明见 projects.astro）。 -->
+	<!-- Pre-layout before hydration. At ≥md the grid is a masonry with 8px
+	     rows; DeviceSection packs the cards only after it hydrates
+	     (client:visible), so until then every card spans one 8px row and
+	     they all stack on top of each other. Like PostPage, this inline
+	     script packs them as soon as the HTML is parsed, with the rules of
+	     utils/masonry.ts (8px rows, 16px row gap); setupMasonry takes over
+	     after hydration. Swup re-runs it on client navigation, where it can
+	     run before this page's stylesheet has loaded: the grid is then not
+	     yet `display: grid`, so wait until it is (a ResizeObserver fires
+	     before paint; stylesheet load events are a fallback).
+	     data-ssr-shown tells DeviceCard that the cards are already
+	     visible, so hydration does not replay their entrance animation. -->
 	<script is:inline>
 	(function () {
 		var grid = document.querySelector(".devices-section__grid");
@@ -47,9 +53,9 @@ const items = resolveDevicesData(devicesConfig);
 		var done = false;
 		function pack() {
 			var style = getComputedStyle(grid);
-			if (style.display !== "grid") return false; /* 本页样式还没到 */
+			if (style.display !== "grid") return false;
 			done = true;
-			/* 窄屏是普通单列（行高 auto），本来就不会叠，不用排 */
+			/* Below md the rows are auto and the cards cannot overlap. */
 			if (style.gridAutoRows === "auto" || style.gridAutoRows === "normal") return true;
 			var cols = style.gridTemplateColumns.split(" ").filter(Boolean).length;
 			if (!cols) return true;
@@ -59,24 +65,30 @@ const items = resolveDevicesData(devicesConfig);
 				var card = cards[i];
 				var shortest = 0;
 				for (var c = 1; c < cols; c++) if (heights[c] < heights[shortest]) shortest = c;
-				var h = card.offsetHeight + 16;
+				var h = card.offsetHeight + 16; /* ROW_GAP in utils/masonry.ts */
 				card.style.gridColumnStart = String(shortest + 1);
-				card.style.gridRowEnd = "span " + Math.ceil(h / 8);
+				card.style.gridRowEnd = "span " + Math.ceil(h / 8); /* ROW_UNIT */
 				heights[shortest] += h;
 			}
 			return true;
 		}
-		if (pack()) return;
+		/* Card heights change once web fonts finish loading; pack again then
+		   so hydration does not shift the cards by a row. */
+		function repackWhenFontsLoad() {
+			if (document.fonts) document.fonts.ready.then(function () { if (grid.isConnected) pack(); });
+		}
+		if (pack()) return repackWhenFontsLoad();
 		var links = document.querySelectorAll('link[rel="stylesheet"]');
-		var ro = new ResizeObserver(check);
+		var observer = new ResizeObserver(check);
 		function check() {
 			if (done || !pack()) return;
-			ro.disconnect();
+			observer.disconnect();
+			repackWhenFontsLoad();
 			for (var i = 0; i < links.length; i++) links[i].removeEventListener("load", check);
 		}
-		ro.observe(grid);
+		observer.observe(grid);
 		for (var i = 0; i < links.length; i++) links[i].addEventListener("load", check);
-		setTimeout(function () { ro.disconnect(); }, 10000);
+		setTimeout(function () { observer.disconnect(); }, 10000);
 	})();
 	</script>
 </MainGridLayout>

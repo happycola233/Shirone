@@ -41,7 +41,7 @@ const rows = [
 		label: i18n(I18nKey.statsPosts),
 		value: fmt(stats.posts),
 	},
-	// happycola：和下面的系列一样，动态（moments）页关闭时不显示这一行
+	// 动态功能关闭时同样不产出统计行（与系列一致）
 	...(momentsConfig.enable
 		? [
 				{

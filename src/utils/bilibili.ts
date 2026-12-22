@@ -1,7 +1,10 @@
 import { getBilibiliPlayerUrl } from "../plugins/markdown/core/bilibili.mjs";
 import { bindVideoFacadePreload } from "./video-facade";
 
-// happycola：加了 options.autoplay。只有读者点播放键时传 true，预加载不传。
+/**
+ * `autoplay` is true only for a click on the play button; the viewport
+ * preload calls this without options and leaves the player paused.
+ */
 export function activateBilibiliFacade(
 	facade: HTMLElement,
 	options: { autoplay?: boolean } = {},
@@ -25,7 +28,11 @@ export function activateBilibiliFacade(
 	player.title = facade.dataset.bilibiliTitle ?? "Bilibili";
 	player.loading = "lazy";
 	player.referrerPolicy = "strict-origin-when-cross-origin";
-	player.allow = "autoplay; fullscreen; picture-in-picture";
+	// Delegate autoplay only to a player the reader started; a preloaded
+	// player keeps the same permissions as before.
+	player.allow = options.autoplay
+		? "autoplay; fullscreen; picture-in-picture"
+		: "fullscreen; picture-in-picture";
 	player.allowFullscreen = true;
 	player.addEventListener(
 		"error",

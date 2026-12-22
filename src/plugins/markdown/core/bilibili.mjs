@@ -51,7 +51,12 @@ export function getBilibiliEmbedData(attributes = {}) {
 	return { bvid, title, part, preload, poster };
 }
 
-/** Produces the sole provider URL permitted after an explicit user action. */
+/**
+ * Produces the sole provider URL permitted after an explicit user action.
+ * `autoplay` is set only when the reader pressed the play button, so the
+ * player starts with sound instead of waiting for a second click; players
+ * prepared ahead of the viewport (`preload="auto"`) never autoplay.
+ */
 export function getBilibiliPlayerUrl(bvid, part, options = {}) {
 	if (!BILIBILI_BVID_PATTERN.test(bvid)) return null;
 	if (!POSITIVE_INTEGER_PATTERN.test(String(part))) return null;
@@ -64,8 +69,6 @@ export function getBilibiliPlayerUrl(bvid, part, options = {}) {
 	url.searchParams.set("p", String(parsedPart));
 	url.searchParams.set("high_quality", "1");
 	url.searchParams.set("danmaku", "0");
-	// happycola：读者点了播放键才加载时直接开始播放，不用在黑底播放器上再点一次；
-	// 接近视口时的预加载（preload="auto"）不自动播放。
 	if (options.autoplay === true) url.searchParams.set("autoplay", "1");
 	return url.toString();
 }
